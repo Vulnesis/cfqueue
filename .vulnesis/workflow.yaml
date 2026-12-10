@@ -1,0 +1,7 @@
+version: 1
+runner: vulnesis-cf
+triggers: belai
+license: true
+cbom: true
+aibom: true
+analyze: true
