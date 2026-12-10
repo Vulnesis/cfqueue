@@ -1,0 +1,202 @@
+# Managed by `vulnesis gha init`. Edit .vulnesis/workflow.yaml and re-run it.
+name: Vulnesis Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/secrets@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          extra-args: |
+            --ignore-binaries
+            --ignore-git
+          artifact-name: secrets
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  sast:
+    name: SAST
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sast@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sast
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  sca-go:
+    name: SCA go
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sca/go@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sca-go
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+      - uses: Vulnesis/cli/sca@v0.2.5
+        if: ${{ !cancelled() }}
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          not-package-manager: go
+          artifact-name: sca-go-rest
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  license:
+    name: License
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/license@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: license
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  cbom:
+    name: CBOM
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/cbom@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: cbom
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  aibom:
+    name: AIBOM
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/aibom@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: aibom
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          extra-args: |
+            --commit-scan-max
+            1
+
+  analyze:
+    name: Analyze
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: Vulnesis/cli/analyze@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: analyze
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          extra-args: ${{ github.event_name == 'pull_request' && '--no-forge' || github.event_name != 'workflow_dispatch' && '--forge-window-days=7' || '' }}
+
+  sbom:
+    name: SBOM
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sbom@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sca
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  publish:
+    name: Publish
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    needs: [secrets, sast, sca-go, license, cbom, aibom, analyze, sbom]
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/gha-upload@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          fail-on-findings: false
+
+  tea:
+    name: TEA
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || (startsWith(github.head_ref, 'belai/') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    needs: [cbom, aibom, sbom]
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8.0.2
+        continue-on-error: true
+        with:
+          pattern: "{sca,cbom,aibom}"
+          merge-multiple: true
+          path: boms
+      - uses: Vulnesis/cli/tea-release@v0.2.5
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          tea-files: "boms/*.cdx.json"
+          tea-auto-version: true
+          tea-checksums-from-release: true
+          fail-on-findings: false
